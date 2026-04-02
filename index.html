@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPL LIVE</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.7/hls.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dashjs/4.7.4/dash.all.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep:#060a12; --bg-card:#0d1420;
+    --accent:#1da1f2; --accent2:#7c3aed;
+    --gold:#f59e0b; --live-red:#ef4444;
+    --text-primary:#f0f4ff; --text-muted:#8892a4;
+    --border:rgba(255,255,255,0.07);
+    --glow:0 0 20px rgba(29,161,242,0.3);
+    --glow2:0 0 30px rgba(124,58,237,0.2);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html, body {
+    background:var(--bg-deep);
+    font-family:'Exo 2',sans-serif;
+    color:var(--text-primary);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  .wrapper{
+    position:relative;
+    z-index:1;
+    max-width:1200px;
+    margin:0 auto;
+    padding:12px;
+  }
+
+  /* HEADER */
+  .header{display:flex;align-items:center;justify-content:space-between;padding:10px 0 16px;border-bottom:1px solid var(--border);margin-bottom:16px;}
+  .logo{display:flex;align-items:center;gap:10px;}
+  .logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent2),var(--accent));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:var(--glow);}
+  .logo-text{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;letter-spacing:1px;background:linear-gradient(90deg,#fff 0%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+  .live-badge{display:flex;align-items:center;gap:6px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:600;letter-spacing:1.5px;color:var(--live-red);text-transform:uppercase;}
+  .live-badge::before{content:'';width:7px;height:7px;background:var(--live-red);border-radius:50%;animation:pulse-dot 1.5s ease-in-out infinite;}
+  @keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(1.3)}}
+
+  /* MATCH BANNER */
+  .match-banner{background:linear-gradient(135deg,rgba(124,58,237,.15) 0%,rgba(29,161,242,.1) 100%);border:1px solid rgba(124,58,237,.2);border-radius:12px;padding:14px 20px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+  .match-title{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;color:#fff;letter-spacing:.5px;}
+  .match-tag{font-size:11px;font-weight:500;letter-spacing:1px;text-transform:uppercase;padding:3px 10px;border-radius:4px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.3);color:var(--gold);}
+
+  /* PLAYER */
+  .player-container{position:relative;background:#000;border-radius:14px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.6),var(--glow2);border:1px solid var(--border);margin-bottom:16px;aspect-ratio:16/9;}
+  #video-player{width:100%;height:100%;display:none;object-fit:contain;background:#000;}
+  #iframe-player{width:100%;height:100%;border:none;display:none;}
+
+  .player-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at center,#0d1a2e 0%,#060a12 100%);}
+  .play-circle{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),var(--accent));display:flex;align-items:center;justify-content:center;font-size:32px;cursor:pointer;box-shadow:var(--glow),var(--glow2);transition:transform .2s;animation:breathe 3s ease-in-out infinite;}
+  .play-circle:hover{transform:scale(1.1);}
+  @keyframes breathe{0%,100%{box-shadow:var(--glow),var(--glow2)}50%{box-shadow:0 0 35px rgba(29,161,242,.5),0 0 50px rgba(124,58,237,.4)}}
+  .placeholder-text{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:600;color:var(--text-muted);letter-spacing:1px;}
+
+  .loading-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,10,18,.85);z-index:10;flex-direction:column;gap:10px;}
+  .spinner{width:48px;height:48px;border:3px solid rgba(255,255,255,.08);border-top-color:var(--accent);border-right-color:var(--accent2);border-radius:50%;animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading-text{font-size:13px;color:var(--text-muted);letter-spacing:1px;}
+  .loading-sub{font-size:11px;color:rgba(136,146,164,.55);}
+
+  .error-msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:rgba(6,10,18,.92);z-index:10;}
+  .error-icon{font-size:36px;}
+  .error-text{font-size:13px;color:var(--text-muted);text-align:center;max-width:280px;line-height:1.6;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+  .retry-btn{background:linear-gradient(135deg,var(--accent2),var(--accent));border:none;color:#fff;padding:8px 20px;border-radius:8px;font-family:'Exo 2',sans-serif;font-size:13px;font-weight:600;cursor:pointer;letter-spacing:.5px;transition:opacity .2s;}
+  .retry-btn:hover{opacity:.85;}
+  .open-btn{background:transparent;border:1px solid var(--border);color:var(--text-muted);padding:8px 16px;border-radius:8px;font-family:'Exo 2',sans-serif;font-size:13px;cursor:pointer;transition:border-color .2s,color .2s;text-decoration:none;display:inline-block;line-height:1;}
+  .open-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+  /* MARQUEE */
+  .marquee-container{
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 0;
+    margin-bottom: 16px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .marquee-text{
+    display: inline-block;
+    padding-left: 100%;
+    animation: marquee-scroll 35s linear infinite;
+    color: var(--text-muted);
+    font-size: 13px;
+    letter-spacing: .5px;
+  }
+  @keyframes marquee-scroll{
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+
+  /* CHANNELS */
+  .section-label{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px;}
+  .channels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px;}
+  .channel-card{background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:14px 12px;cursor:pointer;transition:all .2s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;}
+  .channel-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(29,161,242,.06),rgba(124,58,237,.06));opacity:0;transition:opacity .2s;}
+  .channel-card:hover::before,.channel-card.active::before{opacity:1;}
+  .channel-card:hover{border-color:rgba(29,161,242,.4);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.4),var(--glow);}
+  .channel-card.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--glow);}
+  .channel-card.active .channel-icon{background:linear-gradient(135deg,var(--accent2),var(--accent));}
+  .channel-icon{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:20px;transition:all .2s;border:1px solid var(--border);}
+  .channel-name{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;color:var(--text-primary);}
+  .channel-quality{font-size:10px;color:var(--text-muted);}
+  .playing-dot{position:absolute;top:8px;right:8px;width:7px;height:7px;background:var(--live-red);border-radius:50%;display:none;animation:pulse-dot 1.5s ease-in-out infinite;}
+  .channel-card.active .playing-dot{display:block;}
+  .type-badge{font-size:9px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;padding:2px 6px;border-radius:3px;}
+  .type-badge.hls{background:rgba(29,161,242,.15);color:var(--accent);border:1px solid rgba(29,161,242,.25);}
+  .type-badge.dash{background:rgba(245,158,11,.15);color:var(--gold);border:1px solid rgba(245,158,11,.25);}
+  .type-badge.page{background:rgba(124,58,237,.15);color:#a78bfa;border:1px solid rgba(124,58,237,.25);}
+
+  @media(max-width:600px){
+    .wrapper{padding:8px;}
+    .channels-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;}
+    .match-title{font-size:15px;} .logo-text{font-size:17px;}
+    .channel-card{padding:10px 8px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">🎯</div>
+      <span class="logo-text">Nexxon 295</span>
+    </div>
+    <div class="live-badge">Live Now</div>
+  </div>
+
+  <div class="match-banner">
+    <div class="match-title">Nexxon 295 &#8226; Live Streaming</div>
+    <span class="match-tag">Follow Us</span>
+  </div>
+
+  <div class="player-container" id="player-wrap">
+    <div class="player-placeholder" id="placeholder">
+      <div class="play-circle" id="big-play-btn">&#9654;</div>
+      <div class="placeholder-text">Select a channel below</div>
+    </div>
+    <div class="loading-overlay" id="loading">
+      <div class="spinner"></div>
+      <div class="loading-text" id="loading-text">Connecting to stream&#8230;</div>
+      <div class="loading-sub"  id="loading-sub"></div>
+    </div>
+    <div class="error-msg" id="error-msg">
+      <div class="error-icon">📡</div>
+      <div class="error-text" id="error-text">Stream could not be loaded.</div>
+      <div class="btn-row">
+        <button class="retry-btn" onclick="retryStream()">&#8634; Retry</button>
+        <a class="open-btn" href="https://www.instagram.com/creator_shyamchand_07" target="_blank">Follow Us</a>
+      </div>
+    </div>
+    <video id="video-player" controls playsinline></video>
+    <iframe id="iframe-player" allowfullscreen allow="autoplay;fullscreen;encrypted-media" scrolling="no"></iframe>
+  </div>
+
+  <div class="marquee-container">
+    <p class="marquee-text">🅽🅴🆇🆇🅾🅽 🅸🅿🅻 🆂🅿🅾🆁🆃🆂 🅲🆁🅸🅲🅺🅴🆃 - Tʜɪs Aᴘᴘ ɪs ᴅᴇsɪɢɴᴇᴅ ᴏɴʟʏ ғᴏʀ ᴇᴅᴜᴄᴀᴛɪᴏɴᴀʟ ᴘᴜʀᴘᴏsᴇs, Tʜᴇsᴇ ᴠɪᴅᴇᴏs ᴀʀᴇ ᴘᴜʙʟɪᴄʟʏ Aᴠɪʟᴀʙʟᴇ, Dᴏɴ'ᴛ Mɪsᴜsᴇ Iᴛ, Oɴʟʏ Wᴀᴛᴄʜ ᴀɴᴅ Eɴᴊᴏʏ ᴡɪᴛʜ ғʀɪᴇɴᴅs.</p>
+  </div>
+
+  <div class="section-label">Available Channels</div>
+  <div class="channels-grid" id="channels-grid">
+    <div style="color:var(--text-muted);font-size:13px;padding:10px;grid-column:1/-1;">Loading channels&#8230;</div>
+  </div>
+
+</div>
+
+<script>
+/* CONFIG */
+const API_URL = 'https://t20-worldcup.vercel.app/match-1.json';
+
+const STREAM_PROXIES = [
+  u => u,
+  u => 'https://corsproxy.io/?' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+];
+
+const FALLBACK_CHANNELS = [
+  { name:'PRIME',        link:'https://all-in-one-channel.pages.dev/STAR/HINDI/' },
+  { name:'PRIME Hindi',  link:'https://dishtv.pages.dev/?id=English' },
+  { name:'English',      link:'https://bro.aaditv.workers.dev/index3' },
+  { name:'STAR 2 HINDI', link:'https://cinearenasite.github.io/star/2hindi/' },
+  { name:'STAR TAMIL',   link:'https://bro.aaditv.workers.dev/' },
+  { name:'WILLOW',       link:'https://allrounderlive.pages.dev/p6?url=https://amg01269-amg01269c1-sportstribal-emea-5204.playouts.now.amagi.tv/playlist/amg01269-willowtvfast-willowplus-sportstribalemea/playlist.m3u8' }
+];
+
+const ICONS = {prime:'🎬',hindi:'🇮🇳',english:'🌐',star:'&#11088;',willow:'🌿',tamil:'🎭',sports:'🏅'};
+
+/* HELPERS */
+function isM3U8(u){ return /\.m3u8(\?|$)/i.test(u); }
+function isMPD(u) { return /\.mpd(\?|$)/i.test(u);  }
+
+function extractStreamParam(url){
+  try{
+    const u = new URL(url);
+    const v = u.searchParams.get('url')||u.searchParams.get('src')||u.searchParams.get('stream');
+    if(v && (isM3U8(v)||isMPD(v))) return v;
+  }catch(e){}
+  return null;
+}
+
+function getStreamType(url){
+  const s = extractStreamParam(url)||url;
+  if(isM3U8(s)) return 'hls';
+  if(isMPD(s))  return 'dash';
+  return 'page';
+}
+
+function getIcon(n){ n=n.toLowerCase(); for(const[k,v] of Object.entries(ICONS)) if(n.includes(k)) return v; return '📺'; }
+function getQuality(n){ n=n.toLowerCase(); if(n.includes('hd')) return 'HD'; if(n.includes('hindi')) return 'Hindi'; if(n.includes('english')) return 'English'; if(n.includes('tamil')) return 'Tamil'; return 'Live'; }
+
+/* STATE */
+let currentUrl = null;
+let hlsInst    = null;
+let dashInst   = null;
+let frameTimer = null;
+
+/* UI */
+function showLoading(on, msg, sub){
+  document.getElementById('loading').style.display = on ? 'flex' : 'none';
+  if(msg) document.getElementById('loading-text').textContent = msg;
+  document.getElementById('loading-sub').textContent = sub||'';
+}
+function showError(on, msg){
+  document.getElementById('error-msg').style.display = on ? 'flex' : 'none';
+  if(msg) document.getElementById('error-text').textContent = msg;
+}
+function showPlaceholder(on){ document.getElementById('placeholder').style.display = on ? 'flex':'none'; }
+
+
+/* VIDEO RESET */
+function resetVideo(){
+  const v = document.getElementById('video-player');
+  try{v.pause();}catch(e){}
+  v.removeAttribute('src'); v.load(); v.style.display = 'none';
+}
+function destroyAll(){
+  if(hlsInst) { try{hlsInst.destroy();}catch(e){} hlsInst = null; }
+  if(dashInst){ try{dashInst.destroy();}catch(e){} dashInst= null; }
+  if(frameTimer){ clearTimeout(frameTimer); frameTimer = null; }
+}
+
+/* IFRAME */
+function loadIframe(src){
+  const f = document.getElementById('iframe-player');
+  f.src = ''; f.style.display = 'block';
+  f.onload = ()=>{ showLoading(false); };
+  frameTimer = setTimeout(()=>{ showLoading(false); }, 10000);
+  f.src = src;
+}
+
+/* HLS WITH PROXY CHAIN */
+function playHLS(streamUrl, originalUrl, attempt){
+  if(attempt >= STREAM_PROXIES.length){
+    resetVideo();
+    showLoading(true,'Trying page player&#8230;');
+    loadIframe(originalUrl);
+    return;
+  }
+
+  const proxy    = STREAM_PROXIES[attempt];
+  const proxied  = proxy(streamUrl);
+  const subTxt   = attempt === 0 ? 'Trying direct&#8230;' : `Proxy attempt ${attempt}/${STREAM_PROXIES.length-1}&#8230;`;
+  showLoading(true,'Connecting&#8230;', subTxt);
+
+  const video = document.getElementById('video-player');
+  video.style.display = 'block';
+  if(hlsInst){ try{hlsInst.destroy();}catch(e){} hlsInst = null; }
+
+  if(typeof Hls !== 'undefined' && Hls.isSupported()){
+    const cfg = {
+      enableWorker: false,
+      manifestLoadingTimeOut: 12000,
+      levelLoadingTimeOut: 12000,
+      fragLoadingTimeOut: 20000,
+    };
+    if(attempt > 0){
+      cfg.xhrSetup = function(xhr, url){
+        xhr.open('GET', proxy(url), true);
+      };
+    }
+    hlsInst = new Hls(cfg);
+    hlsInst.loadSource(proxied);
+    hlsInst.attachMedia(video);
+    hlsInst.on(Hls.Events.MANIFEST_PARSED, ()=>{
+      showLoading(false);
+      video.play().catch(()=>{});
+    });
+    hlsInst.on(Hls.Events.ERROR, (_, data)=>{
+      if(data.fatal){
+        hlsInst.destroy(); hlsInst = null;
+        resetVideo();
+        playHLS(streamUrl, originalUrl, attempt + 1);
+      }
+    });
+
+  } else if(video.canPlayType('application/vnd.apple.mpegurl')){
+    video.src = streamUrl;
+    video.addEventListener('loadedmetadata',()=>{ showLoading(false); video.play().catch(()=>{}); },{once:true});
+    video.addEventListener('error',()=>{ resetVideo(); loadIframe(originalUrl); },{once:true});
+
+  } else {
+    resetVideo();
+    loadIframe(originalUrl);
+  }
+}
+
+/* DASH WITH PROXY CHAIN */
+function playDASH(mpdUrl, originalUrl, attempt){
+  if(attempt >= STREAM_PROXIES.length){
+    resetVideo();
+    showLoading(true,'Trying page player&#8230;');
+    loadIframe(originalUrl);
+    return;
+  }
+
+  const proxy   = STREAM_PROXIES[attempt];
+  const proxied = proxy(mpdUrl);
+  const subTxt  = attempt === 0 ? 'Trying direct&#8230;' : `Proxy attempt ${attempt}/${STREAM_PROXIES.length-1}&#8230;`;
+  showLoading(true,'Connecting&#8230;', subTxt);
+
+  const video = document.getElementById('video-player');
+  video.style.display = 'block';
+  if(dashInst){ try{dashInst.destroy();}catch(e){} dashInst = null; }
+
+  if(typeof dashjs === 'undefined'){
+    resetVideo(); loadIframe(originalUrl); return;
+  }
+
+  dashInst = dashjs.MediaPlayer().create();
+  dashInst.updateSettings({ streaming:{ lowLatencyEnabled:false } });
+
+  if(attempt > 0){
+    dashInst.extend('RequestModifier', function(){
+      return {
+        modifyRequestURL: u => proxy(u),
+        modifyRequestHeader: h => h
+      };
+    }, true);
+  }
+
+  dashInst.initialize(video, proxied, true);
+  dashInst.on('canPlay', ()=>{ showLoading(false); });
+  dashInst.on('error', ()=>{
+    try{dashInst.destroy();}catch(e){} dashInst = null;
+    resetVideo();
+    playDASH(mpdUrl, originalUrl, attempt + 1);
+  });
+}
+
+/* MAIN PLAY */
+function playChannel(url, card){
+  if(!url) return;
+  currentUrl = url;
+  showPlaceholder(false); showError(false);
+  showLoading(true,'Connecting to stream&#8230;');
+
+  document.querySelectorAll('.channel-card').forEach(c=>c.classList.remove('active'));
+  if(card) card.classList.add('active');
+
+  const iframe = document.getElementById('iframe-player');
+  destroyAll();
+  resetVideo();
+  iframe.style.display = 'none'; iframe.src = '';
+
+  const streamParam = extractStreamParam(url);
+  const streamUrl   = streamParam || url;
+  const type        = getStreamType(url);
+
+  if(type === 'hls')       playHLS(streamUrl, url, 0);
+  else if(type === 'dash') playDASH(streamUrl, url, 0);
+  else                     loadIframe(url);
+}
+
+function retryStream(){
+  if(currentUrl){ showError(false); playChannel(currentUrl, document.querySelector('.channel-card.active')); }
+}
+
+/* LOAD CHANNELS */
+document.getElementById('big-play-btn').addEventListener('click', ()=>{
+  const first = document.querySelector('.channel-card');
+  if(first) first.click();
+});
+
+async function tryFetch(url){
+  const r = await fetch(url, {cache:'no-cache'});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+async function loadChannels(){
+  const grid = document.getElementById('channels-grid');
+  let channels = [];
+
+  const attempts = [
+    ()=> tryFetch(API_URL),
+    ()=> tryFetch('https://corsproxy.io/?'+encodeURIComponent(API_URL)),
+    ()=> tryFetch('https://api.allorigins.win/get?url='+encodeURIComponent(API_URL)).then(d=>JSON.parse(d.contents)),
+  ];
+
+  for(const fn of attempts){
+    try{ const d = await fn(); if(d && d.channels && d.channels.length){ channels = d.channels; break; } }
+    catch(e){ /* try next */ }
+  }
+
+  if(!channels.length) channels = FALLBACK_CHANNELS;
+
+  grid.innerHTML = '';
+  channels.forEach((ch, i)=>{
+    const type = getStreamType(ch.link);
+    const badge = type==='hls'  ? '<span class="type-badge hls">HLS</span>'
+                : type==='dash' ? '<span class="type-badge dash">MPD</span>'
+                :                 '<span class="type-badge page">LIVE</span>';
+    const card = document.createElement('div');
+    card.className = 'channel-card';
+    card.innerHTML = `
+      <div class="playing-dot"></div>
+      <div class="channel-icon">${getIcon(ch.name)}</div>
+      <div class="channel-name">${ch.name}</div>
+      <div class="channel-quality">${getQuality(ch.name)}</div>
+      ${badge}
+    `;
+    card.addEventListener('click', ()=> playChannel(ch.link, card));
+    grid.appendChild(card);
+    if(i === 0) setTimeout(()=> card.click(), 600);
+  });
+}
+
+loadChannels();
+</script>
+</body>
+</html>
